@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import { signToken, buildCookieHeader } from '@/lib/auth';
+import Admin from '@/models/Admin';
+import dbConnect from '@/lib/mongodb';
 
 /**
  * POST /api/auth/login
- * Validates admin email + password from ENV, returns JWT in HTTP-only cookie.
+ * Authenticates admin user from database using bcrypt password verification
+ * Returns JWT in HTTP-only cookie upon successful authentication
  */
 export async function POST(request) {
   try {
+    await dbConnect();
+
     const body = await request.json();
     const { email, password } = body;
 
@@ -18,26 +23,33 @@ export async function POST(request) {
       );
     }
 
-    const adminEmail = process.env.ADMIN_EMAIL;
-    const adminPassword = process.env.ADMIN_PASSWORD;
+    // Find admin by email (include password field for comparison)
+    const admin = await Admin.findOne({ email: email.toLowerCase() }).select('+password');
 
-    if (!adminEmail || !adminPassword) {
-      return NextResponse.json(
-        { error: 'Server authentication not configured' },
-        { status: 500 }
-      );
-    }
-
-    // Compare credentials (case-insensitive email)
-    if (email.toLowerCase() !== adminEmail.toLowerCase() || password !== adminPassword) {
+    // Generic error message (don't reveal if email exists or not)
+    if (!admin) {
       return NextResponse.json(
         { error: 'Invalid email or password' },
         { status: 401 }
       );
     }
 
-    // Generate JWT
-    const token = signToken({ email: adminEmail, role: 'admin' });
+    // Compare password using bcrypt
+    const isPasswordValid = await admin.comparePassword(password);
+
+    if (!isPasswordValid) {
+      return NextResponse.json(
+        { error: 'Invalid email or password' },
+        { status: 401 }
+      );
+    }
+
+    // Generate JWT with admin userId and role
+    const token = signToken({ 
+      userId: admin._id.toString(), 
+      email: admin.email, 
+      role: admin.role 
+    });
 
     // Build response with HTTP-only cookie
     const response = NextResponse.json(
@@ -48,7 +60,8 @@ export async function POST(request) {
     response.headers.set('Set-Cookie', buildCookieHeader(token));
 
     return response;
-  } catch {
+  } catch (error) {
+    console.error('Login error:', error);
     return NextResponse.json(
       { error: 'Invalid request body' },
       { status: 400 }

@@ -1,7 +1,7 @@
 import dbConnect from '@/lib/mongodb';
 import Project from '@/models/Project';
 import { NextResponse } from 'next/server';
-import { authenticateRequest } from '@/lib/auth';
+import { authenticateRequest, isAdmin } from '@/lib/auth';
 
 export async function GET(request, { params }) {
   try {
@@ -19,8 +19,8 @@ export async function GET(request, { params }) {
 
 export async function PUT(request, { params }) {
   const user = authenticateRequest(request);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  if (!user || !isAdmin(user)) {
+    return NextResponse.json({ error: 'Admin authentication required' }, { status: 401 });
   }
 
   try {
@@ -42,8 +42,8 @@ export async function PUT(request, { params }) {
 
 export async function DELETE(request, { params }) {
   const user = authenticateRequest(request);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  if (!user || !isAdmin(user)) {
+    return NextResponse.json({ error: 'Admin authentication required' }, { status: 401 });
   }
 
   try {

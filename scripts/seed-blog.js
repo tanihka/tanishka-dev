@@ -1,9 +1,33 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+// Load .env.local manually
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const envPath = path.resolve(__dirname, '../.env.local');
+
+if (fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, 'utf-8');
+  envContent.split('\n').forEach((line) => {
+    const trimmed = line.trim();
+    if (trimmed && !trimmed.startsWith('#')) {
+      const [key, ...valueParts] = trimmed.split('=');
+      const value = valueParts.join('=');
+      if (key && value) {
+        process.env[key.trim()] = value.trim();
+      }
+    }
+  });
+}
 
 const BlogSchema = new mongoose.Schema({
   title: String,
   content: String,
   slug: { type: String, unique: true },
+  mediumUrl: String,
+  tags: [String],
   createdAt: { type: Date, default: Date.now },
 });
 
@@ -104,8 +128,13 @@ With these steps, you should be well on your way to securing your website and it
 
 async function seed() {
   try {
-    await mongoose.connect('mongodb://localhost:27017/portfolio');
-    console.log('Connected');
+    const mongoUri = process.env.MONGODB_URI;
+    if (!mongoUri) {
+      throw new Error('MONGODB_URI not found in .env.local');
+    }
+
+    await mongoose.connect(mongoUri);
+    console.log('✅ Connected to MongoDB Atlas');
 
     const Blog = mongoose.model('Blog', BlogSchema);
 
@@ -114,20 +143,59 @@ async function seed() {
 
     const existing = await Blog.findOne({ slug });
     if (existing) {
-      console.log('Blog already exists, updating...');
+      console.log('📝 Blog already exists, updating...');
       existing.title = title;
       existing.content = content;
       await existing.save();
-      console.log('Updated');
+      console.log('✅ Blog updated: ' + title);
     } else {
-      await Blog.create({ title, slug, content, createdAt: new Date('2024-11-14') });
-      console.log('Blog post created:', title);
+      await Blog.create({ title, slug, content, tags: ['nginx', 'ssl', 'devops'], createdAt: new Date('2024-11-14') });
+      console.log('✅ Blog created: ' + title);
     }
+
+    // Add more blogs
+    const blogs = [
+      {
+        title: 'Understanding the Basics: Authentication vs. Authorization',
+        slug: 'authentication-vs-authorization',
+        mediumUrl: 'https://medium.com/@yourusername/auth-basics',
+        tags: ['authentication', 'security', 'backend'],
+        createdAt: new Date('2024-10-20')
+      },
+      {
+        title: 'The Power of JWT: Implementation and Behind-the-Scenes Magic',
+        slug: 'jwt-implementation-guide',
+        mediumUrl: 'https://medium.com/@yourusername/jwt-guide',
+        tags: ['jwt', 'authentication', 'nodejs'],
+        createdAt: new Date('2024-09-15')
+      },
+      {
+        title: 'Understanding Caching in the Backend: A Deep Dive',
+        slug: 'caching-deep-dive',
+        mediumUrl: 'https://medium.com/@yourusername/caching-guide',
+        tags: ['caching', 'performance', 'backend'],
+        createdAt: new Date('2024-08-10')
+      }
+    ];
+
+    for (const blog of blogs) {
+      const exists = await Blog.findOne({ slug: blog.slug });
+      if (exists) {
+        console.log(`📝 Blog exists: ${blog.title}`);
+      } else {
+        await Blog.create(blog);
+        console.log(`✅ Blog created: ${blog.title}`);
+      }
+    }
+
+    console.log('');
+    console.log('✅ Blogs seeding completed!');
   } catch (err) {
-    console.error('Error:', err.message);
+    console.error('❌ Error:', err.message);
+    process.exit(1);
   } finally {
     await mongoose.disconnect();
-    console.log('Done');
+    console.log('✅ Disconnected from MongoDB');
   }
 }
 

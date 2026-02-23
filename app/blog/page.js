@@ -44,9 +44,13 @@ export default async function BlogList() {
                   <span className={styles.mediumBadge}>Medium</span>
                 </div>
                 <p className={styles.blogExcerpt}>
-                  {blog.content.length > 160
-                    ? blog.content.substring(0, 160) + '...'
-                    : blog.content}
+                  {blog.content
+                    ? blog.content.length > 160
+                      ? blog.content.substring(0, 160) + '...'
+                      : blog.content
+                    : blog.mediumUrl
+                    ? 'Read on Medium →'
+                    : 'No content available'}
                 </p>
                 <time className={styles.blogDate}>
                   {new Date(blog.createdAt).toLocaleDateString('en-US', {

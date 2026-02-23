@@ -1,12 +1,12 @@
 import dbConnect from '@/lib/mongodb';
 import Contact from '@/models/Contact';
 import { NextResponse } from 'next/server';
-import { authenticateRequest } from '@/lib/auth';
+import { authenticateRequest, isAdmin } from '@/lib/auth';
 
 export async function GET(request) {
   const user = authenticateRequest(request);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  if (!user || !isAdmin(user)) {
+    return NextResponse.json({ error: 'Admin authentication required' }, { status: 401 });
   }
 
   try {

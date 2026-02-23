@@ -14,6 +14,7 @@ A full-stack portfolio website with a secure admin dashboard, built with **Next.
 | Database | MongoDB + Mongoose 9 |
 | Auth | JWT (`jsonwebtoken` + `jose` for Edge) |
 | Runtime | Node.js |
+| Hosting | Vercel |
 
 ---
 
@@ -38,7 +39,7 @@ portfolio/
 │   │   └── admin.module.css
 │   │
 │   ├── about/                 # Public: About page
-│   ├── blog/                  # Public: Blog list + [id] detail
+│   ├── blog/                  # Public: Blog list + [slug] detail
 │   ├── contact/               # Public: Contact form
 │   ├── projects/              # Public: Projects list
 │   │
@@ -236,11 +237,135 @@ npm run dev
 
 ---
 
+## Deployment to Vercel
+
+### Prerequisites
+- ✅ GitHub account (repo already pushed)
+- MongoDB Atlas account (free tier available)
+- Vercel account
+
+### Step-by-Step Deployment
+
+#### 1. Create MongoDB Atlas Cluster
+
+1. Go to https://www.mongodb.com/cloud/atlas
+2. Sign up or log in
+3. Create a new cluster:
+   - **Tier**: M0 Free (perfect for portfolio)
+   - **Region**: Choose closest to you
+4. Wait for cluster to deploy (~5 minutes)
+5. Click "Connect" → "Drivers"
+6. Copy connection string:
+   ```
+   mongodb+srv://username:password@cluster.mongodb.net/?retryWrites=true&w=majority
+   ```
+7. Add database name before `?`:
+   ```
+   mongodb+srv://username:password@cluster.mongodb.net/portfolio?retryWrites=true&w=majority
+   ```
+
+#### 2. Create Vercel Account & Import Project
+
+1. Go to https://vercel.com → Sign up with GitHub
+2. Authorize Vercel to access your repositories
+3. Click "Add New..." → "Project"
+4. Search for and select `tanishka-dev` repository
+5. Keep defaults:
+   - **Framework**: Next.js (auto-detected)
+   - **Root Directory**: `./`
+   - **Build Command**: `next build`
+   - **Start Command**: `next start`
+
+#### 3. Configure Environment Variables in Vercel
+
+Before deploying, add environment variables:
+
+1. In Vercel project setup, go to **Environment Variables**
+2. Add each variable:
+
+```env
+MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/portfolio?retryWrites=true&w=majority
+ADMIN_EMAIL=admin@tanishka.dev
+ADMIN_PASSWORD=your_secure_password_here
+JWT_SECRET=generate_random_string_minimum_32_characters
+JWT_EXPIRES_IN=1d
+NODE_ENV=production
+```
+
+> **⚠️ Security**: Never use weak passwords like `admin123` in production. Generate a strong password (20+ chars with uppercase, lowercase, numbers, symbols). Use: `openssl rand -base64 32` for JWT_SECRET.
+
+#### 4. Deploy
+
+1. Click **"Deploy"**
+2. Wait 2-3 minutes for build and deployment
+3. Once complete, Vercel provides a URL: `https://tanishka-dev.vercel.app`
+
+#### 5. Verify Deployment
+
+Test key endpoints:
+
+```bash
+# List public blogs (no auth required)
+curl https://tanishka-dev.vercel.app/api/blogs
+
+# Test login
+curl -X POST https://tanishka-dev.vercel.app/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@tanishka.dev","password":"your_password"}'
+
+# Test protected route (should return 401 without token)
+curl https://tanishka-dev.vercel.app/api/contact
+```
+
+### Production Environment Differences
+
+| Item | Local | Production |
+|------|-------|-----------|
+| Database | `mongodb://localhost:27017/portfolio` | MongoDB Atlas URI |
+| Admin Password | `admin123` | Secure random password (20+ chars) |
+| JWT Secret | Test key | Long random string via `openssl rand -base64 32` |
+| Secure Cookie | `false` (dev) | `true` (HTTPS enforced) |
+| Node Environment | `development` | `production` |
+| Middleware | Local functions | Vercel Edge Functions |
+
+### Connect Custom Domain (Optional)
+
+1. In Vercel dashboard → **Project Settings** → **Domains**
+2. Add your domain (e.g., `tanishka.dev`)
+3. Follow DNS configuration instructions (varies by registrar)
+4. SSL certificate auto-provisioned within 24 hours
+
+### Automatic Redeployment
+
+Every push to `main` branch triggers automatic deployment:
+
+```bash
+# Make changes locally
+git add .
+git commit -m "Update blog routing to slug-based"
+git push origin main
+
+# Vercel automatically redeploys
+# Monitor at: https://vercel.com/dashboard
+```
+
+### Seeding Production Database
+
+After first deploy, seed the production MongoDB:
+
+```bash
+# Locally, update .env.local temporarily:
+# MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/portfolio?retryWrites=true&w=majority
+
+npm run node scripts/seed-projects.mjs
+npm run node scripts/seed-blog.js
+npm run node scripts/seed-medium-blogs.js
+
+# Revert to local MongoDB for local development
+```
+
+---
+
 ## License
 
 Private project — not for redistribution.
-#   t a n i s h k a - d e v  
- #   t a n i s h k a - d e v  
- #   t a n i s h k a - d e v  
- #   t a n i s h k a - d e v  
- 

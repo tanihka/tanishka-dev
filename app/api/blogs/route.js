@@ -1,7 +1,7 @@
 import dbConnect from '@/lib/mongodb';
 import Blog from '@/models/Blog';
 import { NextResponse } from 'next/server';
-import { authenticateRequest } from '@/lib/auth';
+import { authenticateRequest, isAdmin } from '@/lib/auth';
 
 export async function GET() {
   try {
@@ -16,8 +16,8 @@ export async function GET() {
 export async function POST(request) {
   // Auth required for creating blogs
   const user = authenticateRequest(request);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  if (!user || !isAdmin(user)) {
+    return NextResponse.json({ error: 'Admin authentication required' }, { status: 401 });
   }
 
   try {
